@@ -3,6 +3,7 @@
 # Um único lugar para falar com o banco: fica fácil de ler e de trocar.
 
 import os
+import time
 
 import psycopg
 from psycopg.rows import dict_row
@@ -100,7 +101,22 @@ CREATE TABLE IF NOT EXISTS avaliacoes (
 """
 
 
-def init_db() -> None:
-    """Cria a extensão pgvector e as tabelas (idempotente: pode rodar sempre)."""
-    with connect() as conn:
-        conn.execute(SCHEMA)
+def init_db(tentativas: int = 10) -> None:
+    """Cria a extensão pgvector e as tabelas (idempotente: pode rodar sempre).
+
+    Tenta algumas vezes: no primeiro deploy o banco pode ainda estar subindo.
+    """
+    for i in range(1, tentativas + 1):
+        try:
+            with connect() as conn:
+                conn.execute(SCHEMA)
+            return
+        except psycopg.OperationalError as exc:
+            if i == tentativas:
+                raise RuntimeError(
+                    "Não consegui conectar ao PostgreSQL. No Render, confira se o app e o "
+                    "banco estão na MESMA região (a URL interna só funciona assim) ou use "
+                    "a External Database URL."
+                ) from exc
+            print(f"[DB] Banco indisponível (tentativa {i}/{tentativas}): {exc}. Nova tentativa em 5 s...")
+            time.sleep(5)

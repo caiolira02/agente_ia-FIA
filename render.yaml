@@ -6,9 +6,13 @@
 #   2. agentes-fia    : o app, construído a partir do Dockerfile
 #
 # A chave da OpenAI NÃO vai aqui: ela é informada na tela Configurações.
+#
+# IMPORTANTE: app e banco precisam estar na MESMA região, senão o endereço
+# interno do banco (dpg-...-a) não resolve. Por isso fixamos a região abaixo.
 
 databases:
   - name: agentes-fia-db
+    region: oregon
     plan: free             # atenção: o Postgres free do Render expira em 30 dias
     databaseName: agentedb
     user: agente
@@ -17,6 +21,7 @@ services:
   - type: web
     name: agentes-fia
     runtime: docker
+    region: oregon
     plan: free
     healthCheckPath: /health
     envVars:
