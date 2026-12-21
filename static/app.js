@@ -519,7 +519,7 @@ async function telaConsultor() {
 
     <div class="cartao">
       <label>Orientação para o consultor (opcional)</label>
-      <textarea id="pedido" placeholder="Ex.: foquem no piloto de 90 dias e nos custos ocultos."></textarea>
+      <textarea id="pedido" placeholder="Ex.: foquem no piloto de 90 dias e nos custos ocultos. (Tab para usar o exemplo)"></textarea>
       <button class="lima" id="rodar">Rodar a consultoria</button>
       <span class="mudo">São 3 chamadas ao modelo: leva de 30 s a 1 min.</span>
     </div>
@@ -619,6 +619,25 @@ async function telaConsultor() {
   carregarGrupo();
   desenharGrafo("consultor", $("#grafo")).catch((e) => ($("#grafo").textContent = e.message));
 }
+
+
+// ============================================================
+// TAB USA O EXEMPLO
+// Num campo vazio cujo texto de fundo começa com "Ex.:", o Tab
+// copia o exemplo para dentro do campo (sem o "Ex.:" e sem a dica).
+// ============================================================
+
+document.addEventListener("keydown", (e) => {
+  const campo = e.target;
+  if (e.key !== "Tab" || e.shiftKey) return;
+  if (!["INPUT", "TEXTAREA"].includes(campo.tagName) || campo.value) return;
+
+  const fundo = campo.placeholder || "";
+  if (!fundo.startsWith("Ex.:")) return;
+
+  e.preventDefault();   // fica no campo em vez de pular para o próximo
+  campo.value = fundo.replace(/^Ex\.:\s*/, "").replace(/\s*\(Tab para usar o exemplo\)$/, "");
+});
 
 
 // ============================================================
