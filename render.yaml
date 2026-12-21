@@ -1,36 +1,25 @@
 # render.yaml — Blueprint: sobe o sistema completo no Render.
 # No painel: New + > Blueprint > escolha este repositório.
 #
-# Cria dois recursos:
-#   1. agentes-fia-db : PostgreSQL gerenciado (o app ativa o pgvector sozinho)
-#   2. agentes-fia    : o app, construído a partir do Dockerfile
+# Um único serviço (plano free): o container traz o app E o PostgreSQL com
+# pgvector (veja start.sh). Não depende do Postgres gerenciado do Render.
 #
-# A chave da OpenAI NÃO vai aqui: ela é informada na tela Configurações.
-#
-# IMPORTANTE: app e banco precisam estar na MESMA região, senão o endereço
-# interno do banco (dpg-...-a) não resolve. Por isso fixamos a região abaixo.
-
-databases:
-  - name: agentes-fia-db
-    region: oregon
-    plan: free             # atenção: o Postgres free do Render expira em 30 dias
-    databaseName: agentedb
-    user: agente
+# ATENÇÃO: o disco do plano free é temporário. A cada deploy, restart ou
+# hibernação (~15 min sem uso) o banco recomeça do zero: casos editados,
+# consultorias, auditoria e a chave salva na tela são perdidos.
+# Para a chave sobreviver, preencha OPENAI_API_KEY abaixo (opcional).
 
 services:
   - type: web
     name: agentes-fia
     runtime: docker
-    region: oregon
     plan: free
     healthCheckPath: /health
     envVars:
-      - key: DATABASE_URL
-        fromDatabase:
-          name: agentes-fia-db
-          property: connectionString
       - key: APP_SECRET            # criptografa a chave da OpenAI no banco
         generateValue: true
+      - key: OPENAI_API_KEY        # opcional: chave fixa que sobrevive aos restarts
+        sync: false
       - key: ADMIN_PIN             # opcional: PIN para alterar as Configurações
         sync: false
       - key: LANGFUSE_PUBLIC_KEY   # opcionais: observabilidade

@@ -45,13 +45,15 @@ agente_ia-FIA/
 │   ├── skills_loader.py  # Skills com progressive disclosure                               (Aula 9)
 │   ├── governance.py     # guardrails + trilha de auditoria                                (Aula 10)
 │   ├── casos.py          # casos de uso dos grupos, com versões
+│   ├── carga.py          # confere o banco na subida e recarrega o que falta
 │   └── consultor.py      # AGENTE CONSULTOR (fechamento)
 ├── static/               # frontend: index.html, style.css, app.js (+ vendor/ com as libs)
 ├── casos/                # texto inicial dos casos dos grupos 1, 2 e 3
 ├── docs/                 # base de conhecimento do RAG
 ├── skills/               # Skills (SKILL.md)
 ├── docker-compose.yml    # sistema completo local: app + Postgres/pgvector
-├── render.yaml           # sistema completo no Render: app + Postgres
+├── render.yaml           # sistema completo no Render (Postgres dentro do container)
+├── start.sh              # sobe o Postgres interno (se preciso) e a API
 ├── Dockerfile
 └── requirements.txt
 ```
@@ -82,22 +84,40 @@ Para parar: `docker compose down` (os dados ficam no volume `dados_pg`;
 
 ---
 
-## Publicar no Render (sistema completo, com Postgres)
+## Publicar no Render (app + PostgreSQL no mesmo container)
 
-O Render **não lê** `docker-compose.yml`. Quem faz esse papel lá é o `render.yaml`
-(Blueprint), que cria o banco e o app de uma vez:
+O projeto **não depende do Postgres gerenciado do Render**. A imagem Docker traz o app
+**e** o PostgreSQL com pgvector. O `start.sh` decide qual banco usar:
+
+| Onde | `DATABASE_URL` | Banco usado |
+|---|---|---|
+| Render (`render.yaml`) | vazio | Postgres **dentro** do container |
+| `docker compose` | aponta para o serviço `db` | Postgres em container separado |
+
+Passos:
 
 1. Suba o repositório para o GitHub (o `.env` **não** vai junto).
-2. No Render: **New +** → **Blueprint** → escolha o repositório.
-3. Revise os dois recursos (`agentes-fia-db` e `agentes-fia`) e confirme.
-   - `DATABASE_URL` é ligado ao banco automaticamente.
-   - `APP_SECRET` é gerado automaticamente.
-   - `ADMIN_PIN` e as chaves do Langfuse são opcionais (deixe em branco se não usar).
-4. Aguarde o build, abra a URL `.onrender.com` e configure a chave na tela **Configurações**.
+2. No Render: **New +** → **Blueprint** → escolha o repositório → confirme.
+3. (Recomendado) Preencha **`OPENAI_API_KEY`** no painel. Veja o aviso abaixo.
+4. Abra a URL `.onrender.com`.
 
-> **Tier free:** o app hiberna após ~15 min sem uso (a primeira chamada demora ~1 min),
-> e o **Postgres free expira 30 dias após a criação**. Para manter depois disso, mude o
-> plano do banco no painel.
+> **O disco do plano free é temporário.** A cada deploy, restart ou hibernação
+> (~15 min sem uso), o banco recomeça vazio. Por isso, **toda subida confere o banco
+> e recarrega o que falta** (`app/carga.py`):
+>
+> | Item | O que acontece |
+> |---|---|
+> | Extensão pgvector e tabelas | criadas se não existirem |
+> | Casos dos grupos 1, 2 e 3 | recarregados de `casos/grupo-N.md` |
+> | Base do RAG (`docs/`) | reindexada no pgvector, se houver chave |
+>
+> O que **não volta**: versões editadas dos casos, consultorias, auditoria, métricas,
+> histórico de avaliações, documentos enviados pela tela e a chave salva na tela.
+> Com `OPENAI_API_KEY` no painel do Render, a chave sobrevive e a base do RAG é
+> reindexada sozinha. Em **Configurações → Estado do banco** dá para ver o que foi
+> recarregado e forçar uma nova conferência.
+>
+> Dica para a aula: antes de começar, abra a URL uma vez para "acordar" o serviço.
 
 ---
 

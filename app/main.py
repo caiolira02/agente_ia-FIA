@@ -31,6 +31,7 @@ from langgraph.types import Command
 from pydantic import BaseModel
 
 from app import casos, config, db, rag
+from app.carga import preparar_banco
 from app.agent import SKILLS, build_tools
 from app.consultor import consultor_graph
 from app.evals import run_evals
@@ -73,9 +74,9 @@ def exigir_chave() -> None:
 async def lifespan(app: FastAPI):
     print("[API] Inicializando aplicação...")
 
-    # 1. Banco: extensão pgvector + tabelas; casos iniciais dos grupos.
-    db.init_db()
-    casos.seed_casos()
+    # 1. Banco: confere tabelas, casos dos grupos e base do RAG e recarrega
+    #    o que estiver faltando (o Postgres interno pode recomeçar vazio).
+    app.state.carga = preparar_banco()
 
     # 2. Ferramentas: locais + MCP (Aula 9).
     mcp_tools = await carregar_tools_mcp()
@@ -176,6 +177,19 @@ def ler_config():
     return config.resumo_publico()
 
 
+@app.get("/api/banco")
+def estado_banco(request: Request):
+    """O que a última verificação do banco encontrou/recarregou."""
+    return request.app.state.carga
+
+
+@app.post("/api/banco/recarregar")
+def recarregar_banco(request: Request):
+    request.app.state.carga = preparar_banco()
+    audit_log({"acao": "recarregar_banco", **request.app.state.carga})
+    return request.app.state.carga
+
+
 @app.get("/api/config/modelos")
 def modelos_mini():
     try:
@@ -185,7 +199,7 @@ def modelos_mini():
 
 
 @app.post("/api/config")
-def salvar_config(req: ConfigRequest, x_admin_pin: str = Header(default="")):
+def salvar_config(req: ConfigRequest, request: Request, x_admin_pin: str = Header(default="")):
     # Se o professor definiu ADMIN_PIN no ambiente, só quem tem o PIN altera.
     pin = os.getenv("ADMIN_PIN")
     if pin and not hmac.compare_digest(pin, x_admin_pin):
@@ -202,13 +216,15 @@ def salvar_config(req: ConfigRequest, x_admin_pin: str = Header(default="")):
     audit_log({"acao": "config", "modelo": config.get_modelo(),
                "embedding": config.get_embedding_modelo(), "chave_trocada": bool(chave_nova)})
 
-    # Com chave nova, indexa a base de docs/ para o RAG já funcionar.
+    # Com chave ou embedding novos, confere o banco de novo: a base do RAG
+    # é indexada se estiver faltando (ex.: coleção nova do embedding).
     resultado = config.resumo_publico()
     if chave_nova or req.embedding_modelo:
         try:
-            resultado["chunks_indexados"] = rag.indexar(load_documents())
+            request.app.state.carga = preparar_banco()
+            resultado["banco"] = request.app.state.carga
         except Exception as exc:
-            resultado["aviso"] = f"Configuração salva, mas a indexação falhou: {exc}"
+            resultado["aviso"] = f"Configuração salva, mas a carga do banco falhou: {exc}"
     return resultado
 
 

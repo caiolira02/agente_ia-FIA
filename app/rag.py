@@ -28,6 +28,18 @@ def get_vector_store() -> PGVector:
     )
 
 
+def total_indexado() -> int:
+    """Quantos chunks existem na coleção atual (0 se ela ainda não existe)."""
+    tabela = db.query("SELECT to_regclass('langchain_pg_embedding') AS t")[0]["t"]
+    if not tabela:
+        return 0
+    return db.query(
+        "SELECT count(*) AS n FROM langchain_pg_embedding e "
+        "JOIN langchain_pg_collection c ON c.uuid = e.collection_id WHERE c.name = %s",
+        (nome_colecao(),),
+    )[0]["n"]
+
+
 def indexar(textos: list[tuple[str, str]], grupo: int | None = None) -> int:
     """Quebra os textos em chunks, gera embeddings e grava no pgvector.
 

@@ -182,11 +182,23 @@ async function telaConfig() {
       <button id="salvar">Salvar</button>
       <div id="resultado-config" style="margin-top:12px"></div>
     </div>
+    <h2>Estado do banco (PostgreSQL)</h2>
+    <div class="cartao">
+      <p class="mudo">Na subida, o app confere o banco e recarrega o que falta.</p>
+      <div id="banco"></div>
+      <button class="secundario" id="recarregar-banco">Conferir e recarregar agora</button>
+    </div>
     <div class="cartao claro">
       <b>Observabilidade (Langfuse):</b>
       ${cfg.langfuse_ativo ? '<span class="ok">ativa</span>'
         : "desligada. Para ligar, defina LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY e LANGFUSE_HOST no ambiente (Render ou .env)."}
     </div>`;
+
+  const mostrarBanco = (b) => ($("#banco").innerHTML = `<table>${Object.entries(b)
+    .map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join("")}</table>`);
+  api("/api/banco").then(mostrarBanco);
+  $("#recarregar-banco").onclick = (ev) => ocupado(ev.target, async () =>
+    mostrarBanco(await api("/api/banco/recarregar", { metodo: "POST" })));
 
   api("/api/config/modelos").then(({ modelos }) => {
     const lista = modelos.includes(cfg.modelo) ? modelos : [cfg.modelo, ...modelos];
@@ -204,9 +216,10 @@ async function telaConfig() {
     });
     $("#resultado-config").innerHTML =
       `<p class="ok">✓ Salvo. Modelo: ${esc(r.modelo)}.</p>` +
-      (r.chunks_indexados !== undefined ? `<p class="mudo">Base indexada: ${r.chunks_indexados} chunks.</p>` : "") +
+      (r.banco ? `<p class="mudo">Base do RAG: ${esc(r.banco.base_rag)}</p>` : "") +
       (r.aviso ? `<p class="aviso">${esc(r.aviso)}</p>` : "");
     $("#api-key").value = "";
+    if (r.banco) mostrarBanco(r.banco);
     atualizarStatusChave();
   });
 }

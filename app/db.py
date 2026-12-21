@@ -114,9 +114,8 @@ def init_db(tentativas: int = 10) -> None:
         except psycopg.OperationalError as exc:
             if i == tentativas:
                 raise RuntimeError(
-                    "Não consegui conectar ao PostgreSQL. No Render, confira se o app e o "
-                    "banco estão na MESMA região (a URL interna só funciona assim) ou use "
-                    "a External Database URL."
+                    "Não consegui conectar ao PostgreSQL. Confira o DATABASE_URL "
+                    "(ou deixe-o vazio para usar o Postgres interno do container)."
                 ) from exc
             print(f"[DB] Banco indisponível (tentativa {i}/{tentativas}): {exc}. Nova tentativa em 5 s...")
             time.sleep(5)

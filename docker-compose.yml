@@ -1,7 +1,8 @@
 # docker-compose.yml — o sistema completo na sua máquina:
 #   docker compose up --build   →   http://localhost:8000
 #
-# No Render quem faz este papel é o render.yaml (o Render não lê docker compose).
+# Aqui o banco roda num container separado (dados persistem no volume).
+# No Render, o mesmo Dockerfile sobe o Postgres DENTRO do container (veja start.sh).
 
 services:
   db:
