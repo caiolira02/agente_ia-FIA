@@ -293,7 +293,9 @@ function exercicioChat(aula, alvo) {
   }
 
   $("#enviar").onclick = () => enviar($("#pergunta").value);
-  $("#pergunta").onkeydown = (e) => e.key === "Enter" && enviar($("#pergunta").value);
+  $("#pergunta").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") enviar($("#pergunta").value);
+  });
   alvo.querySelectorAll("[data-atalho]").forEach((b) => (b.onclick = () => enviar(b.dataset.atalho)));
   $("#nova").onclick = () => { thread = novoThread(`aula${aula.n}`); $("#thread").textContent = thread; chat.innerHTML = ""; };
 
