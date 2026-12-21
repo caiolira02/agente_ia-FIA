@@ -2,8 +2,6 @@
 # app/graph.py
 # Grafo conversacional + fluxo Human-in-the-Loop.
 
-import os
-
 from typing import Annotated, Optional
 from typing_extensions import TypedDict
 
@@ -34,17 +32,13 @@ class AgentState(TypedDict):
 
 def build_checkpointer():
     """
-    Em produção, permite persistência PostgreSQL.
-    Em desenvolvimento, utiliza memória.
+    Memória das conversas (Aula 3), guardada no processo.
+
+    Simples de propósito: um restart apaga as conversas, mas os dados
+    importantes (casos, consultorias, auditoria, métricas) ficam no Postgres.
+    Para memória durável, a evolução é o AsyncPostgresSaver
+    (pacote langgraph-checkpoint-postgres, já nas dependências).
     """
-
-    db_url = os.getenv("DATABASE_URL")
-
-    if db_url and os.getenv("USE_PG_MEMORY") == "1":
-        from langgraph.checkpoint.postgres import PostgresSaver
-
-        return PostgresSaver.from_conn_string(db_url)
-
     return InMemorySaver()
 
 
@@ -62,11 +56,13 @@ def build_graph(tools):
     Deve ser chamado depois do carregamento das ferramentas.
     """
 
-    model = build_model(tools)
-
     tool_node = ToolNode(tools)
 
     def model_node(state: AgentState) -> dict:
+
+        # O modelo é criado a cada chamada: assim, trocar o modelo ou a
+        # chave na tela de Configurações vale na hora, sem reiniciar.
+        model = build_model(tools)
 
         messages = [
             {

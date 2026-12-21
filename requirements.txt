@@ -16,6 +16,7 @@ langgraph-checkpoint-postgres>=2.0
 langchain-text-splitters>=0.3
 
 # --- Utilidades ---
+cryptography>=43        # criptografa a chave da OpenAI no banco
 pydantic>=2.9
 python-dotenv>=1.0
 

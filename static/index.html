@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agentes de IA · FIA</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <!-- Markdown seguro e desenho de grafos (cópias locais: funciona sem internet/CDN) -->
+  <script src="/static/vendor/marked.min.js"></script>
+  <script src="/static/vendor/purify.min.js"></script>
+  <script src="/static/vendor/mermaid.min.js"></script>
+</head>
+<body>
+  <aside class="menu">
+    <div class="marca">
+      <span class="marca-fia">FIA</span>
+      <span class="marca-curso">Agentes de IA<br><small>A revolução da IA</small></span>
+    </div>
+
+    <nav>
+      <a href="#inicio" data-tela="inicio">Início</a>
+      <p class="menu-titulo">Trilha das aulas</p>
+      <div id="menu-aulas"></div>
+      <p class="menu-titulo">Fechamento</p>
+      <a href="#consultor" data-tela="consultor" class="destaque">Agente Consultor</a>
+      <a href="#config" data-tela="config">⚙ Configurações</a>
+    </nav>
+
+    <div id="status-chave" class="status-chave"></div>
+  </aside>
+
+  <main id="conteudo"></main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,24 +1,15 @@
-
 # app/agent.py
 # Ferramentas locais, RAG, Skills e modelo de linguagem.
 
-import os
-
-from dotenv import load_dotenv
 from langchain.tools import tool
-from langchain_core.tools.retriever import create_retriever_tool
-from langchain_openai import ChatOpenAI
 
-from app.rag import get_vector_store
-from app.tools_externas import lookup_cep
+from app import config, rag
 from app.skills_loader import descobrir_skills, resumo_para_prompt
-
-
-load_dotenv()
+from app.tools_externas import lookup_cep
 
 
 # ============================================================
-# FERRAMENTA 1 - CALCULADORA
+# FERRAMENTA 1 - CALCULADORA (Aula 1)
 # ============================================================
 
 @tool
@@ -35,22 +26,20 @@ def calculator(expression: str) -> str:
 
 
 # ============================================================
-# FERRAMENTA 2 - RAG / KNOWLEDGE SEARCH
+# FERRAMENTA 2 - RAG / KNOWLEDGE SEARCH (Aulas 2 e 3)
 # ============================================================
 
-_retriever = get_vector_store().as_retriever(
-    search_kwargs={"k": 4}
-)
-
-knowledge_search = create_retriever_tool(
-    _retriever,
-    name="knowledge_search",
-    description=(
-        "Busca informações sobre políticas e conhecimento do domínio "
-        "na base de conhecimento da empresa. Use para perguntas sobre "
-        "regras, procedimentos ou informações institucionais."
-    ),
-)
+@tool
+def knowledge_search(query: str) -> str:
+    """
+    Busca informações sobre políticas e conhecimento do domínio
+    na base de conhecimento da empresa. Use para perguntas sobre
+    regras, procedimentos ou informações institucionais.
+    """
+    docs = rag.buscar(query, k=4)
+    if not docs:
+        return "Nada encontrado na base de conhecimento."
+    return "\n\n".join(f"[{d.metadata.get('source')}]\n{d.page_content}" for d in docs)
 
 
 # ============================================================
@@ -71,7 +60,7 @@ SYSTEM_PROMPT = (
 
 
 # ============================================================
-# SKILLS
+# SKILLS (Aula 9)
 # ============================================================
 
 SKILLS = descobrir_skills("skills")
@@ -88,16 +77,9 @@ def build_tools(mcp_tools=None):
     Combina ferramentas desenvolvidas localmente
     com ferramentas disponibilizadas por servidores MCP.
     """
-
-    tools = [
-        calculator,
-        knowledge_search,
-        lookup_cep,
-    ]
-
+    tools = [calculator, knowledge_search, lookup_cep]
     if mcp_tools:
         tools.extend(mcp_tools)
-
     return tools
 
 
@@ -106,13 +88,5 @@ def build_tools(mcp_tools=None):
 # ============================================================
 
 def build_model(tools):
-    """
-    Cria o modelo e vincula as ferramentas disponíveis.
-    """
-
-    model = ChatOpenAI(
-        model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
-        temperature=0,
-    )
-
-    return model.bind_tools(tools)
+    """Cria o modelo escolhido em Configurações e vincula as ferramentas."""
+    return config.llm().bind_tools(tools)

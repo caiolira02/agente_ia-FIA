@@ -1,23 +1,20 @@
 # app/metrics.py
-# Métrica de NEGÓCIO: conta eventos de valor gerados pelo agente.
-# Simples de propósito — o primeiro tijolo da medição de valor.
+# Métrica de NEGÓCIO (Aula 6): conta eventos de valor gerados pelo agente.
+# Na Aula 6 o contador era em memória; aqui ele vai para o Postgres,
+# para sobreviver a um restart (o "em produção" que o guia mencionava).
 
-from collections import defaultdict
-from threading import Lock
-
-# Contador em memória. Em produção, isto iria para um banco ou serviço
-# de métricas; aqui basta para começar a medir e criar o hábito.
-_business_metrics = defaultdict(int)
-_lock = Lock()
+from app import db
 
 
 def record_event(name: str, amount: int = 1) -> None:
     """Registra um evento de valor (ex.: 'tarefas_concluidas')."""
-    with _lock:
-        _business_metrics[name] += amount
+    db.execute(
+        "INSERT INTO metricas (nome, valor) VALUES (%s, %s) "
+        "ON CONFLICT (nome) DO UPDATE SET valor = metricas.valor + EXCLUDED.valor",
+        (name, amount),
+    )
 
 
 def get_metrics() -> dict:
     """Devolve um instantâneo das métricas de negócio acumuladas."""
-    with _lock:
-        return dict(_business_metrics)
+    return {l["nome"]: l["valor"] for l in db.query("SELECT nome, valor FROM metricas ORDER BY nome")}

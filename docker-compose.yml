@@ -1,0 +1,37 @@
+# docker-compose.yml — o sistema completo na sua máquina:
+#   docker compose up --build   →   http://localhost:8000
+#
+# No Render quem faz este papel é o render.yaml (o Render não lê docker compose).
+
+services:
+  db:
+    image: pgvector/pgvector:pg16          # PostgreSQL com a extensão pgvector
+    environment:
+      POSTGRES_USER: agente
+      POSTGRES_PASSWORD: segredo
+      POSTGRES_DB: agentedb
+    ports:
+      - "5432:5432"
+    volumes:
+      - dados_pg:/var/lib/postgresql/data   # os dados sobrevivem ao "down"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agente -d agentedb"]
+      interval: 3s
+      retries: 20
+
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env                          # opcional: Langfuse, ADMIN_PIN...
+        required: false
+    environment:
+      DATABASE_URL: postgresql://agente:segredo@db:5432/agentedb
+      APP_SECRET: ${APP_SECRET:-troque-este-segredo-local}
+    depends_on:
+      db:
+        condition: service_healthy          # só sobe quando o banco responde
+
+volumes:
+  dados_pg:

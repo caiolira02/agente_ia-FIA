@@ -135,35 +135,22 @@ CASOS = [
 ]
 
 
-def run_evals(agente: Callable[[str], str], casos=CASOS) -> dict:
+async def run_evals(agente: Callable, casos=CASOS) -> dict:
     """Roda os casos contra o agente e devolve nota + detalhes.
-    'agente' é qualquer função que recebe a entrada e devolve a resposta."""
+    'agente' é uma função async que recebe a entrada e devolve a resposta."""
     total, passou = 0, 0
     detalhes = []
 
     for caso in casos:
-        resposta = agente(caso.entrada)
+        resposta = await agente(caso.entrada)
         resultados_caso = []
         for descricao, checagem in caso.checagens:
             ok = bool(checagem(resposta))
             total += 1
             passou += int(ok)
             resultados_caso.append({"checagem": descricao, "passou": ok})
-        detalhes.append({"caso": caso.nome, "resultados": resultados_caso})
+        detalhes.append({"caso": caso.nome, "entrada": caso.entrada,
+                         "resposta": resposta, "resultados": resultados_caso})
 
     score = round(passou / total * 100, 1) if total else 0.0
     return {"score": score, "passou": passou, "total": total, "detalhes": detalhes}
-
-
-def agente_do_projeto(entrada: str) -> str:
-    """Chama o grafo do agente (Aula 5/6) e devolve o texto da resposta."""
-    from app.graph import graph
-    import uuid
-    state = {
-        "messages": [{"role": "user", "content": entrada}],
-        "pending_action": None, "approved": None,
-    }
-    # thread_id único por caso: cada avaliação é uma conversa isolada.
-    config = {"configurable": {"thread_id": f"eval-{uuid.uuid4()}"}}
-    result = graph.invoke(state, config=config)
-    return result["messages"][-1].content

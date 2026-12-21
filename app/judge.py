@@ -2,7 +2,7 @@
 # LLM-as-judge: um modelo forte pontua a resposta segundo uma rubrica.
 
 import json
-from langchain_openai import ChatOpenAI
+from app import config
 
 # Rubrica explícita + pedir para JUSTIFICAR ANTES da nota (mitiga vieses).
 JUDGE_PROMPT = """Você avalia a resposta de um agente segundo o critério abaixo.
@@ -24,8 +24,8 @@ def parse_judge(texto: str) -> dict:
 
 def judge(pergunta: str, resposta: str, criterio: str) -> dict:
     """Devolve {'nota': 1-5, 'justificativa': str} para uma resposta."""
-    # temperature=0 para avaliação mais estável entre execuções.
-    modelo = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    # Usa o modelo escolhido em Configurações; temperature=0 = avaliação estável.
+    modelo = config.llm(temperature=0)
     prompt = JUDGE_PROMPT.format(criterio=criterio, pergunta=pergunta, resposta=resposta)
     saida = modelo.invoke(prompt).content
     try:

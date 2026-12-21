@@ -1,18 +1,34 @@
-# render.yaml — Blueprint opcional (infra-as-code) para o Render.
-# Provisiona o Web Service a partir do Dockerfile deste repositório.
-# Os segredos têm sync:false e devem ser preenchidos pelo painel do Render.
+# render.yaml — Blueprint: sobe o sistema completo no Render.
+# No painel: New + > Blueprint > escolha este repositório.
+#
+# Cria dois recursos:
+#   1. agentes-fia-db : PostgreSQL gerenciado (o app ativa o pgvector sozinho)
+#   2. agentes-fia    : o app, construído a partir do Dockerfile
+#
+# A chave da OpenAI NÃO vai aqui: ela é informada na tela Configurações.
+
+databases:
+  - name: agentes-fia-db
+    plan: free             # atenção: o Postgres free do Render expira em 30 dias
+    databaseName: agentedb
+    user: agente
+
 services:
   - type: web
-    name: agentes-curso
+    name: agentes-fia
     runtime: docker
     plan: free
     healthCheckPath: /health
     envVars:
-      - key: OPENAI_API_KEY
+      - key: DATABASE_URL
+        fromDatabase:
+          name: agentes-fia-db
+          property: connectionString
+      - key: APP_SECRET            # criptografa a chave da OpenAI no banco
+        generateValue: true
+      - key: ADMIN_PIN             # opcional: PIN para alterar as Configurações
         sync: false
-      - key: OPENAI_MODEL
-        value: gpt-4o-mini
-      - key: LANGFUSE_PUBLIC_KEY
+      - key: LANGFUSE_PUBLIC_KEY   # opcionais: observabilidade
         sync: false
       - key: LANGFUSE_SECRET_KEY
         sync: false

@@ -1,13 +1,9 @@
-# Agentes de IA — Projeto do Curso (Aula 9)
+# Agentes de IA — Projeto do Curso (FIA)
 
-> **AGENTES DE IA: A revolução da IA** · Aula 9 — Protocolos e Integrações: agente conectado a um servidor MCP
-> Sistema completo (agente conversacional, MAS, métricas, evals) agora INTEGRADO POR PROTOCOLO: além das ferramentas escritas à mão, o agente consome ferramentas de um servidor MCP (Model Context Protocol) — elas entram na lista TOOLS sem código de adaptação sob medida. FastAPI, Docker, Render.
-
-Este é o ponto de partida do projeto multiagente do curso. A cada aula adicionamos uma
-camada (memória, RAG com PostgreSQL + pgvector, mais ferramentas, orquestração
-multiagente, avaliação) sobre esta mesma base. O objetivo da Aula 1 é deixar o alicerce
-sólido: ambiente reprodutível, segredos protegidos e o hábito de **ver o agente por
-dentro** desde o primeiro dia.
+> **AGENTES DE IA: A revolução da IA** · Aula final
+> Um único sistema com tudo o que construímos nas 10 aulas, com frontend nas cores da FIA,
+> e um **Agente Consultor** (com os subagentes **Estudo de Mercado** e **Go-to-Market**)
+> para cada grupo evoluir o seu caso de uso.
 
 ---
 
@@ -16,301 +12,162 @@ dentro** desde o primeiro dia.
 | Camada | Tecnologia |
 |---|---|
 | Orquestração | LangGraph (>= 1.0) |
-| Componentes / agente | LangChain (>= 1.0), `create_agent` |
-| Modelo (LLM) | OpenAI (padrão `gpt-4o-mini`, trocável) |
-| API | FastAPI + Uvicorn |
-| Observabilidade | Langfuse |
-| Empacotamento | Docker |
-| Deploy | Render (a partir do GitHub) |
-| Próximas aulas (já nas deps) | PostgreSQL + pgvector |
-
-Infraestrutura, frameworks e RAG são open-source; o LLM começa na OpenAI e é configurável.
+| Componentes / agente | LangChain (>= 1.0) |
+| Modelo (LLM) | OpenAI, família *mini*, escolhido na tela de Configurações |
+| RAG | PostgreSQL + pgvector + embeddings da OpenAI |
+| API + frontend | FastAPI + HTML/CSS/JS puro (sem framework) |
+| Integração | MCP (Model Context Protocol) + Skills (SKILL.md) |
+| Observabilidade | Langfuse (opcional) |
+| Empacotamento | Docker + docker compose (local) |
+| Deploy | Render, via Blueprint (`render.yaml`) |
 
 ---
 
 ## Estrutura
 
 ```
-agentes-curso/
+agente_ia-FIA/
 ├── app/
-│   ├── __init__.py
-│   ├── agent.py        # ferramentas (calculator, knowledge_search, lookup_cep) + modelo
-│   ├── tools_externas.py # ferramenta que chama uma API HTTP real (com tratamento de erros)
-│   ├── rag.py          # conexão pgvector, embeddings e vector store
-│   ├── ingest.py       # script de ingestão (indexação offline do RAG)
-│   ├── graph.py        # grafo do agente + approval_graph (human-in-the-loop)
-│   ├── metrics.py      # métrica de NEGÓCIO: contador de eventos de valor
-│   ├── mas.py          # sistema multiagente: supervisor + trabalhadores (Aula 7)
-│   ├── evals.py        # harness de avaliação: casos, checagens, score (Aula 8)
-│   ├── judge.py        # LLM-as-judge: nota 1-5 com rubrica (Aula 8)
-│   ├── mcp_server.py   # servidor MCP (FastMCP) que expõe uma ferramenta (Aula 9)
-│   ├── mcp_client.py   # cliente MCP: obtém as tools do servidor (Aula 9)
-│   ├── skills_loader.py # carrega Skills (SKILL.md) com progressive disclosure (Aula 9)
-│   └── main.py         # API FastAPI; /chat, /action, /resume, /team, /metrics + /evals
-├── docs/               # documentos do domínio para ingerir
-├── .env.example        # modelo de segredos (versionar)
-├── .gitignore
-├── .dockerignore
+│   ├── main.py           # API FastAPI + rotas do frontend
+│   ├── config.py         # Configurações: chave (criptografada), modelo, embedding
+│   ├── db.py             # conexão com o Postgres e criação das tabelas
+│   ├── agent.py          # ferramentas (calculator, knowledge_search, lookup_cep) + modelo  (Aulas 1-4)
+│   ├── graph.py          # grafo do agente + grafo de aprovação humana                    (Aulas 2, 3, 5)
+│   ├── rag.py            # pgvector: indexar e buscar                                      (Aula 3)
+│   ├── ingest.py         # indexa a pasta docs/                                            (Aula 3)
+│   ├── tools_externas.py # ferramenta que chama a API ViaCEP                               (Aula 4)
+│   ├── metrics.py        # métrica de negócio, gravada no Postgres                         (Aula 6)
+│   ├── mas.py            # time: supervisor + pesquisador + redator                        (Aula 7)
+│   ├── evals.py          # casos golden + nota                                             (Aula 8)
+│   ├── judge.py          # LLM-as-judge                                                    (Aula 8)
+│   ├── mcp_server.py     # servidor MCP com consultar_estoque                              (Aula 9)
+│   ├── mcp_client.py     # cliente MCP                                                     (Aula 9)
+│   ├── skills_loader.py  # Skills com progressive disclosure                               (Aula 9)
+│   ├── governance.py     # guardrails + trilha de auditoria                                (Aula 10)
+│   ├── casos.py          # casos de uso dos grupos, com versões
+│   └── consultor.py      # AGENTE CONSULTOR (fechamento)
+├── static/               # frontend: index.html, style.css, app.js (+ vendor/ com as libs)
+├── casos/                # texto inicial dos casos dos grupos 1, 2 e 3
+├── docs/                 # base de conhecimento do RAG
+├── skills/               # Skills (SKILL.md)
+├── docker-compose.yml    # sistema completo local: app + Postgres/pgvector
+├── render.yaml           # sistema completo no Render: app + Postgres
 ├── Dockerfile
-├── render.yaml         # infra-as-code opcional para o Render
-├── requirements.txt
-└── README.md
+└── requirements.txt
 ```
-
-> O arquivo `.env` com os segredos reais **não** é versionado. Crie-o a partir do `.env.example`.
 
 ---
 
-## Como rodar localmente
-
-### 1. Ambiente virtual
+## Rodar na sua máquina (docker compose)
 
 ```bash
-python -m venv .venv
-
-# macOS / Linux
-source .venv/bin/activate
-# Windows (PowerShell)
-# .venv\Scripts\Activate.ps1
+docker compose up --build
 ```
 
-### 2. Dependências
+Abra **http://localhost:8000**. O compose sobe o PostgreSQL com pgvector e o app;
+as tabelas e a extensão `vector` são criadas sozinhas na primeira subida.
 
-```bash
-pip install -r requirements.txt
-```
+Primeiro uso:
 
-### 3. Segredos
+1. Abra **⚙ Configurações**, cole a chave da OpenAI e escolha um modelo *mini*.
+   Ao salvar, a base de `docs/` já é indexada no pgvector.
+2. Percorra a trilha das aulas.
+3. Abra o **Agente Consultor**, escolha o seu grupo e rode a consultoria.
 
-```bash
-cp .env.example .env
-# Abra o .env e cole suas chaves reais da OpenAI e do Langfuse
-```
+Para parar: `docker compose down` (os dados ficam no volume `dados_pg`;
+`docker compose down -v` apaga tudo).
 
-> **Regra de segurança:** confirme que `.env` está no `.gitignore` antes do primeiro
-> commit. Uma chave da OpenAI vazada em repositório público é explorada em minutos.
-
-### 4. Docker do postgreSQL
-
-```bash
-# Crie e ative seu ambiente virtual e então suba um PostgreSQL com a extensão pgvector já incluída
-docker run -d --name pgvector-db \
-  -e POSTGRES_USER=agente \
-  -e POSTGRES_PASSWORD=segredo \
-  -e POSTGRES_DB=agentedb \
-  -p 5432:5432 \
-  pgvector/pgvector:pg16
-```
-
-### 5. Subir a API
-
-```bash
-uvicorn app.main:app --reload --port 8000
-```
-
-Resposta esperada (aprox.):
-
-```json
-{"answer": "17% de 2480 é 421,6."}
-```
-
-Documentação interativa: abra `http://localhost:8000/docs`.
-
-**Checkpoint:** além da resposta coerente, confirme no painel do Langfuse (aba
-**Traces**) a execução completa — raciocínio, chamada da ferramenta `calculator`,
-tokens e latência.
+> O `.env` é **opcional** (veja `.env.example`): serve para Langfuse, `ADMIN_PIN`
+> ou para rodar com `uvicorn` direto, sem compose.
 
 ---
 
-## Rodar com Docker
+## Publicar no Render (sistema completo, com Postgres)
 
-```bash
-docker build -t agente-aula1 .
-docker run --rm -p 8000:8000 --env-file .env agente-aula1
-```
-
-## Deploy no Render
+O Render **não lê** `docker-compose.yml`. Quem faz esse papel lá é o `render.yaml`
+(Blueprint), que cria o banco e o app de uma vez:
 
 1. Suba o repositório para o GitHub (o `.env` **não** vai junto).
-2. No Render: **New +** → **Web Service** → conecte o repositório.
-3. Environment: **Docker** (o Render detecta o `Dockerfile`).
-4. Em **Environment Variables**, recrie manualmente as chaves do seu `.env`
-   (`OPENAI_API_KEY`, `OPENAI_MODEL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`,
-   `LANGFUSE_HOST`).
-5. **Health Check Path:** `/health`.
-6. **Create Web Service** e aguarde o build.
+2. No Render: **New +** → **Blueprint** → escolha o repositório.
+3. Revise os dois recursos (`agentes-fia-db` e `agentes-fia`) e confirme.
+   - `DATABASE_URL` é ligado ao banco automaticamente.
+   - `APP_SECRET` é gerado automaticamente.
+   - `ADMIN_PIN` e as chaves do Langfuse são opcionais (deixe em branco se não usar).
+4. Aguarde o build, abra a URL `.onrender.com` e configure a chave na tela **Configurações**.
 
-Alternativa: use o `render.yaml` incluso (Blueprint) para provisionar o serviço; ainda
-assim, **insira os valores dos segredos pelo painel** — eles têm `sync: false` e não
-ficam no repositório.
-
-> **Tier free:** o serviço hiberna após ~15 min de inatividade; a primeira chamada
-> seguinte demora ~30–60s para acordar.
+> **Tier free:** o app hiberna após ~15 min sem uso (a primeira chamada demora ~1 min),
+> e o **Postgres free expira 30 dias após a criação**. Para manter depois disso, mude o
+> plano do banco no painel.
 
 ---
 
-## Endpoints
+## Configurações e segurança da chave
 
-| Método | Rota | Descrição |
-|---|---|---|
-| `GET` | `/health` | Verificação de saúde (usada pelo Render) |
-| `POST` | `/chat` | Recebe `{"message": "..."}` e devolve `{"answer": "..."}` |
-
----
-
-## Trocar o modelo (LLM)
-
-O modelo é lido de `OPENAI_MODEL` no `.env`. Para usar outro modelo da OpenAI, basta
-alterar essa variável. Para um provedor diferente (ex.: modelo open-source via servidor
-compatível), troque o `ChatOpenAI` em `app/agent.py` pelo cliente correspondente — o
-restante do código permanece igual.
+- A chave da OpenAI é gravada **criptografada** no Postgres (Fernet, derivada do `APP_SECRET`).
+- Depois de gravada, **nunca volta** para o navegador: a tela mostra só os 4 últimos caracteres.
+- Antes de gravar, a chave é testada na OpenAI.
+- A lista de modelos vem da sua conta (filtrando os *mini*).
+- Com `ADMIN_PIN` definido no ambiente, só quem tem o PIN altera as configurações.
+  Útil quando a turma inteira usa a mesma URL.
+- Trocar o modelo de embedding cria uma coleção nova no pgvector e reindexa a base.
+  Vetores de modelos diferentes não se misturam.
+- Se trocar o `APP_SECRET`, salve a chave de novo.
 
 ---
 
-## Erros comuns
+## O mapa das aulas no sistema
 
-| Sintoma | Causa | Solução |
-|---|---|---|
-| `AuthenticationError` da OpenAI | Chave inválida / sem crédito | Confira `OPENAI_API_KEY` e o crédito da conta |
-| Traces não aparecem no Langfuse | Chaves `LANGFUSE_*` erradas | Reconfira as 3 variáveis e o `LANGFUSE_HOST` |
-| `ModuleNotFoundError` | `.venv` inativo / deps faltando | Reative o `.venv` e reinstale o `requirements.txt` |
-| `ImportError: create_agent` | LangChain antigo | Garanta `langchain>=1.0` |
-| Render: "No open ports detected" | App não escutou em `0.0.0.0:$PORT` | Confira o `CMD` do `Dockerfile` |
+| Aula | Na tela | Rota | Arquivo |
+|---|---|---|---|
+| 1 | Chat com calculadora + passos | `POST /chat` | `agent.py` |
+| 2 | Chat + desenho do grafo | `POST /chat`, `GET /api/grafo/agente` | `graph.py` |
+| 3 | Indexar base, enviar documento, memória por thread | `POST /api/ingest`, `/api/documentos` | `rag.py`, `ingest.py` |
+| 4 | CEP: caminho feliz e falhas | `POST /chat` | `tools_externas.py` |
+| 5 | Disparar ação, aprovar/rejeitar | `POST /action`, `/resume` | `graph.py` |
+| 6 | 4 critérios, canvas, métricas | `GET /metrics` | `metrics.py` |
+| 7 | Time e handoffs | `POST /team` | `mas.py` |
+| 8 | Nota, histórico, LLM-as-judge | `GET /evals`, `/api/avaliacoes`, `/api/judge` | `evals.py`, `judge.py` |
+| 9 | Ferramentas MCP + Skills | `POST /chat`, `/api/tools`, `/api/skills` | `mcp_*.py`, `skills_loader.py` |
+| 10 | Guardrails + auditoria | `POST /chat`, `/api/auditoria` | `governance.py` |
+
+A documentação interativa da API fica em **/docs**.
 
 ---
 
-## RAG e memória (novidades da Aula 3)
+## O Agente Consultor
 
-### Subir o PostgreSQL + pgvector (local)
-```bash
-docker run -d --name pgvector-db \
-  -e POSTGRES_USER=agente -e POSTGRES_PASSWORD=segredo -e POSTGRES_DB=agentedb \
-  -p 5432:5432 pgvector/pgvector:pg16
+É o **mesmo padrão do time da Aula 7** (supervisor + trabalhadores + estado
+compartilhado), agora com LLM de verdade e juntando o curso inteiro:
+
 ```
-Configure a `DATABASE_URL` no `.env` (note o `+psycopg` na URL).
-
-### Ingerir documentos (indexação)
-Coloque os arquivos `.txt`/`.md` do domínio em `docs/` e rode:
-```bash
-python -m app.ingest
+consultor (supervisor) ──► estudo_mercado   usa RAG nos documentos do grupo (Aula 3)
+        ▲             ──► go_to_market     lê o estudo de mercado: handoff pelo estado (Aula 7)
+        │             ──► consolidar       relatório com o canvas do business case (Aula 6)
+        └──────────── ──► revisao_humana   o grupo aprova ou rejeita (Aula 5)
 ```
 
-### Memória
-O grafo é compilado com um checkpointer. Cada conversa usa um `thread_id`
-(enviado no corpo do `/chat`). Em desenvolvimento, a memória fica no processo
-(`InMemorySaver`); defina `USE_PG_MEMORY=1` para persistir no PostgreSQL.
+Além disso: guardrails no pedido e no relatório (Aula 10), métricas
+`consultorias_geradas/aprovadas/rejeitadas` (Aula 6) e trilha de auditoria.
+
+Na tela, o grupo:
+
+1. escolhe **Grupo 1, 2 ou 3** na combobox;
+2. edita o caso e **salva uma nova versão** (o histórico fica no banco);
+3. pode enviar **documentos de apoio** do grupo, que só o Estudo de Mercado do grupo enxerga;
+4. roda a consultoria, lê as três abas (Relatório, Estudo de Mercado e Go-to-Market) e **aprova ou rejeita**.
+
+### Exercícios sugeridos
+
+- Peça ao consultor para **refazer as contas** do seu caso (economia, ROI, payback) e confira.
+- Escreva 3 casos golden para o Consultor em `evals.py` (Aula 8).
+- Dê ao Estudo de Mercado uma ferramenta de verdade (Aula 4) ou via MCP (Aula 9).
 
 ---
 
-## Ferramentas de integração (novidade da Aula 4)
+## Notas de projeto
 
-A ferramenta `lookup_cep` (em `app/tools_externas.py`) chama uma API HTTP real
-(ViaCEP) com timeout, tratamento de erros e validação de entrada/saída. O padrão
-serve para qualquer API: troque a URL, adicione autenticação via `.env` e mantenha
-o tratamento de erro. Chaves de API nunca vão no código nem no Git — use o `.env`
-(local) e as variáveis de ambiente do Render (produção).
-
----
-
-## Human-in-the-loop (novidade da Aula 5)
-
-O `approval_graph` (em `app/graph.py`) demonstra a aprovação humana: o fluxo
-`propor -> aprovacao -> executar` pausa no nó de aprovação com `interrupt()` e só
-continua quando retomado com `Command(resume=...)`. O checkpointer (Aula 3) é o que
-sustenta a pausa.
-
-### Endpoints
-- `POST /chat` — agente conversacional com ferramentas e memória (Aulas 2-4).
-- `POST /action` — dispara o fluxo com aprovação; se pausar, devolve a ação proposta.
-- `POST /resume` — retoma com `{"decision": "aprovar"|"rejeitar", "thread_id": "..."}`.
-
-Use o mesmo `thread_id` em `/action` e `/resume` para retomar a conversa certa.
-
----
-
-## Métrica de negócio (novidade da Aula 6)
-
-Esta aula é estratégica: o foco é ROI, business case e gestão de mudança. No código,
-a única adição é uma instrumentação leve de valor — `app/metrics.py` conta eventos de
-negócio (ex.: `tarefas_concluidas`, `acoes_aprovadas`) e o endpoint `GET /metrics` os
-reporta. É o primeiro tijolo para medir VALOR (o agente vale a pena?), complementando
-o Langfuse, que mede o lado TÉCNICO (o agente funciona?).
-
-```bash
-curl http://localhost:8000/metrics
-# {"business_metrics": {"tarefas_concluidas": 3, "acoes_aprovadas": 1, ...}}
-```
-
-O contador é em memória (zera no restart) — suficiente para o laboratório. Em produção,
-esses eventos iriam para um banco para permitir séries históricas.
-
----
-
-## Sistema multiagente (novidade da Aula 7)
-
-O `app/mas.py` implementa o padrão orquestrador-trabalhador: um `supervisor_node`
-coordena dois trabalhadores especializados (`pesquisador_node`, `redator_node`) que se
-comunicam por um estado compartilhado (`MASState`). O controle de etapas
-(`pesquisa_feita`, `redacao_feita`) evita o loop infinito — o erro clássico de MAS.
-
-### Endpoint
-- `POST /team` — recebe `{"tarefa": "...", "thread_id": "..."}` e executa o time.
-  O supervisor roteia pesquisador → redator → fim; a saída final vem no campo `resposta`.
-
-```bash
-curl -X POST http://localhost:8000/team \
-  -H "Content-Type: application/json" \
-  -d '{"tarefa": "resuma a política de reembolso", "thread_id": "eq1"}'
-```
-
-Cada trabalhador é, em essência, um subgrafo (Aula 5); o estado é persistido pelo
-checkpointer (Aula 3). Troque os papéis dos trabalhadores pelos do seu caso de uso.
-
----
-
-## Avaliação / evals (novidade da Aula 8)
-
-O `app/evals.py` implementa um harness: um conjunto de casos golden, checagens
-automáticas (`contains`/`not_contains`) e uma nota agregada (`run_evals`). O
-`app/judge.py` adiciona um LLM-as-judge (nota 1-5 com rubrica e parsing robusto).
-
-### Endpoint
-- `GET /evals` — roda os casos golden contra o agente e devolve a nota.
-
-```bash
-curl http://localhost:8000/evals
-# {"score": 83.3, "passou": 5, "total": 6, "detalhes": [...]}
-```
-
-### O ciclo
-Medir (nota de base) → melhorar o `SYSTEM_PROMPT` em `app/agent.py` → remedir →
-manter se subiu, reverter se caiu. É o que torna o desenvolvimento mensurável.
-O LLM-as-judge precisa de `OPENAI_API_KEY`; as checagens automáticas, não.
-
----
-
-## Integração por protocolo / MCP (novidade da Aula 9)
-
-O agente deixou de depender só de ferramentas escritas à mão: agora consome
-ferramentas de um servidor MCP (Model Context Protocol). O `app/mcp_server.py`
-expõe uma ferramenta com `@mcp.tool()` (FastMCP); o `app/mcp_client.py` conecta
-ao servidor via stdio (`MultiServerMCPClient`) e devolve as ferramentas já como
-tools do LangChain, que entram na lista `TOOLS` em `app/agent.py` — sem adaptador
-sob medida.
-
-```bash
-# o agente passa a ter, p.ex., a tool 'consultar_estoque' vinda do MCP:
-curl -X POST http://localhost:8000/chat \
-  -H "Content-Type: application/json" \
-  -d '{"message": "quantos cadernos temos em estoque?", "thread_id": "t1"}'
-# {"status": "concluido", "answer": "Há 45 unidades de caderno em estoque."}
-```
-
-Segurança: conecte apenas a servidores confiáveis e conceda só as tools
-necessárias (menor privilégio) — trate um servidor MCP de terceiros como uma
-dependência de terceiros. Dependências novas: `mcp`, `langchain-mcp-adapters`.
-
----
-
-Sergio Gaiotto · Direção de Dados e IA
-Código em inglês, comentários em português · Stack open-source com LLM configurável.
+- **Memória das conversas** fica no processo (`InMemorySaver`): um restart apaga as conversas.
+  Casos, consultorias, auditoria, métricas e avaliações ficam no Postgres.
+  A evolução natural é o `AsyncPostgresSaver` (pacote já nas dependências).
+- As bibliotecas do frontend (marked, DOMPurify, mermaid) estão em `static/vendor/`, sem CDN:
+  funciona em rede corporativa.
